@@ -16,7 +16,7 @@ jobs:
       - name: Backup old list and download new
         run: |
           cp list.txt old_list.txt 2>/dev/null || touch old_list.txt
-          curl -sL "https://pastebin.com" -o list.txt
+          curl -sL "https://pastebin.com/raw/vTRKDYGw" -o list.txt
 
       - name: Check for changes and Commit
         id: git_step
