@@ -1,0 +1,22 @@
+name: Sync Pastebin List
+on:
+  schedule:
+    - cron: '*/15 * * * *' # Checks for updates every 15 minutes
+  workflow_dispatch:       # Adds a manual "Run workflow" button
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Pastebin Raw
+        run: curl -sL "https://pastebin.com/raw/vTRKDYGw" -o list.txt
+      - name: Commit and Push Changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@https://github.com"
+          git add list.txt
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Sync list from Pastebin" && git push)
