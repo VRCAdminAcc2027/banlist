@@ -13,8 +13,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download Pastebin Raw
-        run: curl -sL "https://pastebin.com/raw/vTRKDYGw" -o list.txt
+      - name: Backup old list and download new
+        run: |
+          cp list.txt old_list.txt 2>/dev/null || touch old_list.txt
+          curl -sL "https://pastebin.com" -o list.txt
 
       - name: Check for changes and Commit
         id: git_step
@@ -30,12 +32,70 @@ jobs:
             echo "changed=true" >> $GITHUB_OUTPUT
           fi
 
-      - name: Notify Discord on Update
+      - name: Send Discord Embed
         if: steps.git_step.outputs.changed == 'true'
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          REPO_NAME: ${{ github.repository }}
         run: |
-          curl -H "Content-Type: application/json" \
-               -X POST \
-               -d '{"content": "✅ **The list has been updated!**\nView live file: <https://githubusercontent.com{{ github.repository }}/main/list.txt>"}' \
-               "$DISCORD_WEBHOOK"
+          python3 - << 'EOF'
+          import os, json, time, urllib.request
+
+          with open("old_list.txt", "r", encoding="utf-8") as f:
+              old_lines = [line.strip() for line in f if line.strip() and not line.startswith("--LIST_")]
+
+          with open("list.txt", "r", encoding="utf-8") as f:
+              new_lines = [line.strip() for line in f if line.strip() and not line.startswith("--LIST_")]
+
+          added = [user for user in new_lines if user not in old_lines]
+          removed = [user for user in old_lines if user not in new_lines]
+
+          unix_time = int(time.time())
+          fields = []
+
+          if added:
+              fields.append({
+                  "name": "🔨 Banned User(s)",
+                  "value": "\n".join(f"• **{u}**" for u in added),
+                  "inline": False
+              })
+          if removed:
+              fields.append({
+                  "name": "✅ Unbanned / Removed",
+                  "value": "\n".join(f"• {u}" for u in removed),
+                  "inline": False
+              })
+          if not added and not removed:
+              fields.append({
+                  "name": "📝 Update Details",
+                  "value": "List order or formatting changed.",
+                  "inline": False
+              })
+
+          fields.append({
+              "name": "🕒 Date & Time",
+              "value": f"<t:{unix_time}:F> (<t:{unix_time}:R>)",
+              "inline": False
+          })
+
+          payload = {
+              "embeds": [
+                  {
+                      "title": "🚨 Ban List Updated",
+                      "url": f"https://githubusercontent.com{os.environ['REPO_NAME']}/main/list.txt",
+                      "color": 15548997,
+                      "fields": fields
+                  }
+              ]
+          }
+
+          req = urllib.request.Request(
+              os.environ["DISCORD_WEBHOOK"],
+              data=json.dumps(payload).encode("utf-8"),
+              headers={
+                  "Content-Type": "application/json",
+                  "User-Agent": "GitHub-Actions-Webhook"
+              }
+          )
+          urllib.request.urlopen(req)
+          EOF
