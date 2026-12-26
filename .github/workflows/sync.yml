@@ -1,8 +1,8 @@
 name: Sync Pastebin List
 on:
   schedule:
-    - cron: '*/15 * * * *' # Checks for updates every 15 minutes
-  workflow_dispatch:       # Adds a manual "Run workflow" button
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -12,11 +12,30 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - name: Download Pastebin Raw
-        run: curl -sL "https://pastebin.com/raw/vTRKDYGw" -o list.txt
-      - name: Commit and Push Changes
+        run: curl -sL "https://pastebin.com" -o list.txt
+
+      - name: Check for changes and Commit
+        id: git_step
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@https://github.com"
           git add list.txt
-          git diff --quiet && git diff --staged --quiet || (git commit -m "Sync list from Pastebin" && git push)
+          if git diff --staged --quiet; then
+            echo "changed=false" >> $GITHUB_OUTPUT
+          else
+            git commit -m "Sync list from Pastebin"
+            git push
+            echo "changed=true" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Notify Discord on Update
+        if: steps.git_step.outputs.changed == 'true'
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+        run: |
+          curl -H "Content-Type: application/json" \
+               -X POST \
+               -d '{"content": "✅ **The list has been updated!**\nView live file: <https://githubusercontent.com{{ github.repository }}/main/list.txt>"}' \
+               "$DISCORD_WEBHOOK"
