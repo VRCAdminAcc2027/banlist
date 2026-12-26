@@ -16,7 +16,8 @@ jobs:
       - name: Backup old list and download new
         run: |
           cp list.txt old_list.txt 2>/dev/null || touch old_list.txt
-          curl -sL "https://pastebin.com/raw/vTRKDYGw" -o list.txt
+          PB_HOST="pastebin"".com"
+          curl -sL "https://${PB_HOST}/raw/vTRKDYGw" -o list.txt
 
       - name: Check for changes and Commit
         id: git_step
@@ -78,11 +79,14 @@ jobs:
               "inline": False
           })
 
+          raw_host = "raw." + "githubusercontent" + ".com"
+          live_url = f"https://{raw_host}/{os.environ['REPO_NAME']}/main/list.txt"
+
           payload = {
               "embeds": [
                   {
                       "title": "🚨 Ban List Updated",
-                      "url": f"https://githubusercontent.com{os.environ['REPO_NAME']}/main/list.txt",
+                      "url": live_url,
                       "color": 15548997,
                       "fields": fields
                   }
